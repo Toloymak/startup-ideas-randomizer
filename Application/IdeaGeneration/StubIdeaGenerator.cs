@@ -17,7 +17,7 @@ public sealed class StubIdeaGenerator : IStartupIdeaGenerator
     public Task<string> GenerateAsync(IReadOnlyList<string> words, CancellationToken ct = default)
     {
         var template = Templates[Random.Shared.Next(Templates.Length)];
-        var padded = words.Concat(words).Take(4).ToArray();
+        var padded = Enumerable.Range(0, 4).Select(i => words[i % words.Count]).ToArray();
         var idea = string.Format(template, padded[0], padded[1], padded[2], padded[3]);
         return Task.FromResult(idea);
     }
