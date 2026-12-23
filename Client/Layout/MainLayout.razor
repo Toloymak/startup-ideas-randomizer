@@ -6,62 +6,62 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<div class="app @(_isDarkMode ? "theme-dark" : null)">
-    <header class="app-header">
-        <a class="wordmark" href="">
-            <span class="wordmark-mark" aria-hidden="true"></span>
-            <span>Startup Idea Randomizer</span>
-        </a>
-        <button type="button"
-                class="icon-btn"
-                aria-label="@(_isDarkMode ? "Switch to light theme" : "Switch to dark theme")"
+@* The page colours switch on data-theme="dark" (see wwwroot/app.css). *@
+<div class="app-shell" data-theme="@(_isDarkMode ? "dark" : null)">
+    <header class="header">
+        <a href="" class="wordmark" aria-label="Startup Idea Randomizer">Startup Idea Randomizer</a>
+        <button type="button" class="theme-btn"
+                aria-label="@($"{ThemeLabel} theme. Toggle light or dark theme")"
                 @onclick="ToggleTheme">
-            <MudIcon Icon="@(_isDarkMode ? Icons.Material.Rounded.LightMode : Icons.Material.Rounded.DarkMode)" />
+            <span class="theme-disc" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="5" fill="#c6d6b5" />
+                    <line x1="12" y1="2" x2="12" y2="5" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="12" y1="19" x2="12" y2="22" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="2" y1="12" x2="5" y2="12" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="19" y1="12" x2="22" y2="12" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="4.9" y1="4.9" x2="7.1" y2="7.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="16.9" y1="16.9" x2="19.1" y2="19.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="19.1" y1="4.9" x2="16.9" y2="7.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="7.1" y1="16.9" x2="4.9" y2="19.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                </svg>
+            </span>
+            <span>@ThemeLabel</span>
         </button>
     </header>
-    <main class="app-main">
+    <main class="workspace">
         @Body
     </main>
 </div>
 
 @code {
-    private static readonly string[] DisplayFont = ["Bricolage Grotesque", "ui-sans-serif", "system-ui", "sans-serif"];
-    private static readonly string[] BodyFont = ["Atkinson Hyperlegible", "ui-sans-serif", "system-ui", "sans-serif"];
+    private static readonly string[] SansFont = ["Arimo", "-apple-system", "BlinkMacSystemFont", "sans-serif"];
 
-    // Colours match the CSS custom properties in wwwroot/app.css, so MudBlazor parts (snackbar, popovers) fit the page.
+    // Colours match the custom properties in wwwroot/app.css, so MudBlazor parts (snackbar, popovers) fit the page.
     // Success and Error are dark enough for white snackbar text (AA).
     private static readonly MudTheme AppTheme = new()
     {
         PaletteLight = new PaletteLight
         {
-            Primary = "#2742D6",
+            Primary = "#151514",
             PrimaryContrastText = "#FFFFFF",
-            Secondary = "#FFC93C",
-            SecondaryContrastText = "#1A1F36",
-            Background = "#E6ECF1",
-            Surface = "#F5F8FA",
-            AppbarBackground = "#E6ECF1",
-            AppbarText = "#1A1F36",
-            TextPrimary = "#1A1F36",
-            TextSecondary = "#55607A",
+            Background = "#FAF9F7",
+            Surface = "#FFFFFF",
+            TextPrimary = "#171716",
+            TextSecondary = "#717171",
             Success = "#1E7A46",
             SuccessContrastText = "#FFFFFF",
             Error = "#B3261E",
             ErrorContrastText = "#FFFFFF",
-            Dark = "#1A1F36",
         },
         PaletteDark = new PaletteDark
         {
-            Primary = "#8EA2FF",
-            PrimaryContrastText = "#12172A",
-            Secondary = "#FFD166",
-            SecondaryContrastText = "#1A1F36",
-            Background = "#12172A",
-            Surface = "#1A2140",
-            AppbarBackground = "#12172A",
-            AppbarText = "#E6E9F5",
-            TextPrimary = "#E6E9F5",
-            TextSecondary = "#A3ACC7",
+            Primary = "#FAF9F7",
+            PrimaryContrastText = "#171716",
+            Background = "#171716",
+            Surface = "#20201E",
+            TextPrimary = "#FAF9F7",
+            TextSecondary = "#A3A29E",
             Success = "#1E7A46",
             SuccessContrastText = "#FFFFFF",
             Error = "#B3261E",
@@ -69,14 +69,8 @@
         },
         Typography = new Typography
         {
-            Default = new DefaultTypography { FontFamily = BodyFont },
-            H1 = new H1Typography { FontFamily = DisplayFont },
-            H2 = new H2Typography { FontFamily = DisplayFont },
-            H3 = new H3Typography { FontFamily = DisplayFont },
-            H4 = new H4Typography { FontFamily = DisplayFont },
-            H5 = new H5Typography { FontFamily = DisplayFont },
-            H6 = new H6Typography { FontFamily = DisplayFont },
-            Button = new ButtonTypography { FontFamily = BodyFont, TextTransform = "none" },
+            Default = new DefaultTypography { FontFamily = SansFont },
+            Button = new ButtonTypography { FontFamily = SansFont, TextTransform = "none" },
         },
     };
 
@@ -105,6 +99,8 @@
         StateHasChanged();
         return Task.CompletedTask;
     }
+
+    private string ThemeLabel => _isDarkMode ? "Dark" : "Light";
 
     private void ToggleTheme() => _isDarkMode = !_isDarkMode;
 }
