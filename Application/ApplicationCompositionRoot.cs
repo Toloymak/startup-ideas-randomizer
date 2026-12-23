@@ -11,7 +11,7 @@ public static class ApplicationCompositionRoot
 {
     public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IDictionaryService, StubDictionaryService>();
+        services.AddSingleton<IDictionaryService, WordDictionaryService>();
         services.AddIdeaGeneration(configuration);
         return services;
     }
