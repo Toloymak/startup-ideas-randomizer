@@ -10,7 +10,7 @@ public class IdeasEndpoint : IEndpointDefinition
         builder.MapPost("/api/ideas/generate", GenerateIdea)
                .WithDescription("Generates a startup idea from the provided words");
 
-    private static async Task<Results<Ok<GenerateIdeaResponse>, BadRequest<GenerateIdeaResponse>>> GenerateIdea(
+    internal static async Task<Results<Ok<GenerateIdeaResponse>, BadRequest<GenerateIdeaResponse>>> GenerateIdea(
         GenerateIdeaRequest request,
         IStartupIdeaGenerator generator,
         CancellationToken ct)
@@ -22,6 +22,11 @@ public class IdeasEndpoint : IEndpointDefinition
         {
             var idea = await generator.GenerateAsync(request.Words, ct);
             return TypedResults.Ok(new GenerateIdeaResponse(idea, null));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The client closed the request. Let it end as a cancelled request, not a 400.
+            throw;
         }
         catch (Exception ex)
         {
