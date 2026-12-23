@@ -9,6 +9,16 @@
     <PackageReference Include="xunit" Version="2.9.3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Dictionary\Resources\nouns.txt" />
+    <EmbeddedResource Include="Dictionary\Resources\verbs.txt" />
+    <EmbeddedResource Include="Dictionary\Resources\adjectives.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
