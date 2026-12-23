@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "startup-randomizer": {
+      "type": "http",
+      "url": "http://localhost:5080/mcp"
+    }
+  }
+}
