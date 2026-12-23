@@ -2,6 +2,7 @@ using Application.Dictionary;
 using FluentAssertions;
 using ModelContextProtocol;
 using Server.Mcp;
+using Shared.Models;
 
 namespace Tests.Mcp;
 
@@ -120,9 +121,62 @@ public class StartupRandomizerToolsTests
         });
         var tools = new StartupRandomizerTools(new FakeDictionaryService(SevenWords), generator);
 
-        var act = () => tools.GenerateStartupIdeaAsync(["coffee"], cts.Token);
+        var act = () => tools.GenerateStartupIdeaAsync(["coffee"], ct: cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
         seen.Should().Be(cts.Token);
+    }
+
+    [Fact]
+    public async Task GenerateStartupIdea_passes_trimmed_condition_and_returns_it()
+    {
+        var generator = new FakeIdeaGenerator("Idea");
+        var tools = new StartupRandomizerTools(new FakeDictionaryService(SevenWords), generator);
+
+        var result = await tools.GenerateStartupIdeaAsync(["coffee"], "  Only software products ");
+
+        generator.Conditions.Should().ContainSingle().Which.Should().Be("Only software products");
+        result.Condition.Should().Be("Only software products");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GenerateStartupIdea_without_condition_passes_null(string? condition)
+    {
+        var generator = new FakeIdeaGenerator("Idea");
+        var tools = new StartupRandomizerTools(new FakeDictionaryService(SevenWords), generator);
+
+        var result = await tools.GenerateStartupIdeaAsync(["coffee"], condition);
+
+        generator.Conditions.Should().ContainSingle().Which.Should().BeNull();
+        result.Condition.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GenerateStartupIdea_accepts_condition_of_max_length()
+    {
+        var generator = new FakeIdeaGenerator("Idea");
+        var tools = new StartupRandomizerTools(new FakeDictionaryService(SevenWords), generator);
+        var condition = " " + new string('a', IdeaCondition.MaxLength) + " ";
+
+        var result = await tools.GenerateStartupIdeaAsync(["coffee"], condition);
+
+        result.Condition.Should().HaveLength(IdeaCondition.MaxLength);
+    }
+
+    [Fact]
+    public async Task GenerateStartupIdea_rejects_too_long_condition_with_tool_error()
+    {
+        var dictionary = new FakeDictionaryService(SevenWords);
+        var generator = new FakeIdeaGenerator("Idea");
+        var tools = new StartupRandomizerTools(dictionary, generator);
+
+        var act = () => tools.GenerateStartupIdeaAsync(null, new string('a', IdeaCondition.MaxLength + 1));
+
+        await act.Should().ThrowAsync<McpException>().WithMessage("The extra condition must be at most 300 characters*");
+        dictionary.Calls.Should().BeEmpty();
+        generator.Calls.Should().BeEmpty();
     }
 }

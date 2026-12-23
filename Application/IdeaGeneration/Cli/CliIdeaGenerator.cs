@@ -25,7 +25,7 @@ public abstract class CliIdeaGenerator : IStartupIdeaGenerator
     /// <summary>Builds the CLI arguments. The prompt is sent on stdin, not as an argument.</summary>
     protected abstract IReadOnlyList<string> BuildArguments(CliProviderOptions provider, string workingDirectory);
 
-    public async Task<string> GenerateAsync(IReadOnlyList<string> words, CancellationToken ct = default)
+    public async Task<string> GenerateAsync(IReadOnlyList<string> words, string? condition = null, CancellationToken ct = default)
     {
         var provider = ProviderOptions(_options);
         var timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds);
@@ -37,7 +37,7 @@ public abstract class CliIdeaGenerator : IStartupIdeaGenerator
             var request = new CliProcessRequest(
                 FileName: provider.Executable,
                 Arguments: BuildArguments(provider, workingDirectory.FullName),
-                StandardInput: IdeaPrompt.Build(words),
+                StandardInput: IdeaPrompt.Build(words, condition),
                 WorkingDirectory: workingDirectory.FullName,
                 EnvironmentVariablesToRemove: CliEnvironment.VariablesToRemove,
                 Timeout: timeout);

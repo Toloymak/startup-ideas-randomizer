@@ -232,8 +232,22 @@ public class CliIdeaGeneratorTests
         await cts.CancelAsync();
         var runner = new FakeCliProcessRunner(_ => throw new OperationCanceledException(cts.Token));
 
-        var act = () => Claude(runner, Options()).GenerateAsync(Words, cts.Token);
+        var act = () => Claude(runner, Options()).GenerateAsync(Words, ct: cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task Prompt_on_stdin_includes_the_condition()
+    {
+        var claudeRunner = Success();
+        var codexRunner = Success();
+
+        await Claude(claudeRunner, Options()).GenerateAsync(Words, "Only software products");
+        await Codex(codexRunner, Options()).GenerateAsync(Words, "Only software products");
+
+        var expected = IdeaPrompt.Build(Words, "Only software products");
+        claudeRunner.LastRequest!.StandardInput.Should().Be(expected);
+        codexRunner.LastRequest!.StandardInput.Should().Be(expected);
     }
 }

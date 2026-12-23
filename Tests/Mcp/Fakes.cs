@@ -19,13 +19,17 @@ internal sealed class FakeIdeaGenerator(Func<IReadOnlyList<string>, Cancellation
 {
     public List<IReadOnlyList<string>> Calls { get; } = [];
 
+    /// <summary>The condition of each call, in the same order as <see cref="Calls"/>.</summary>
+    public List<string?> Conditions { get; } = [];
+
     public FakeIdeaGenerator(string idea) : this((_, _) => Task.FromResult(idea))
     {
     }
 
-    public Task<string> GenerateAsync(IReadOnlyList<string> words, CancellationToken ct = default)
+    public Task<string> GenerateAsync(IReadOnlyList<string> words, string? condition = null, CancellationToken ct = default)
     {
         Calls.Add(words);
+        Conditions.Add(condition);
         return generate(words, ct);
     }
 }

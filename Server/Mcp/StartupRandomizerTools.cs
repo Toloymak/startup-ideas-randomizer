@@ -4,6 +4,7 @@ using Application.IdeaGeneration;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Server.Common;
+using Shared.Models;
 
 namespace Server.Mcp;
 
@@ -35,12 +36,19 @@ public sealed class StartupRandomizerTools(IDictionaryService dictionary, IStart
     }
 
     [McpServerTool(Name = "generate_startup_idea", ReadOnly = true, Idempotent = false, OpenWorld = true)]
-    [Description("Generates a short startup idea from a list of words. If no words are given, it first picks 5 random words. Returns the words it used and the idea text. Can be slow: it may call an AI model and take up to about 2 minutes.")]
+    [Description("Generates a short startup idea from a list of words. If no words are given, it first picks 5 random words. An optional extra condition limits what kind of idea it makes. Returns the words and condition it used and the idea text. Can be slow: it may call an AI model and take up to about 2 minutes.")]
     public async Task<StartupIdeaResult> GenerateStartupIdeaAsync(
         [Description("Optional words to build the idea from, for example the result of get_random_words. Leave empty to use 5 random words.")]
         string[]? words = null,
+        [Description("Optional extra condition the idea must follow, in plain words. Example: \"Only software products\". At most 300 characters. Leave empty for no extra condition.")]
+        string? condition = null,
         CancellationToken ct = default)
     {
+        if (!IdeaCondition.IsValid(condition))
+            throw new McpException(IdeaCondition.TooLongMessage(condition));
+
+        var usedCondition = IdeaCondition.Normalize(condition);
+
         IReadOnlyList<string> usedWords = (words ?? [])
             .Where(w => !string.IsNullOrWhiteSpace(w))
             .Select(w => w.Trim())
@@ -55,7 +63,7 @@ public sealed class StartupRandomizerTools(IDictionaryService dictionary, IStart
         string idea;
         try
         {
-            idea = await generator.GenerateAsync(usedWords, ct);
+            idea = await generator.GenerateAsync(usedWords, usedCondition, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -64,12 +72,12 @@ public sealed class StartupRandomizerTools(IDictionaryService dictionary, IStart
             throw new McpException($"Could not generate a startup idea: {ex.Message}", ex);
         }
 
-        return new StartupIdeaResult(usedWords, idea);
+        return new StartupIdeaResult(usedWords, idea, usedCondition);
     }
 }
 
 /// <summary>Result of the get_random_words tool.</summary>
 public sealed record RandomWordsResult(IReadOnlyList<string> Words);
 
-/// <summary>Result of the generate_startup_idea tool.</summary>
-public sealed record StartupIdeaResult(IReadOnlyList<string> Words, string Idea);
+/// <summary>Result of the generate_startup_idea tool. <see cref="Condition"/> is null when no extra condition was used.</summary>
+public sealed record StartupIdeaResult(IReadOnlyList<string> Words, string Idea, string? Condition = null);
