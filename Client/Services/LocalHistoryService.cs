@@ -26,10 +26,11 @@ public sealed class LocalHistoryService(IJSRuntime js, ILogger<LocalHistoryServi
     /// <summary>The last known history, newest entry first.</summary>
     public IReadOnlyList<HistoryEntry> Entries => _entries;
 
+    /// <summary>Reads the history from localStorage. Returns a copy, newest entry first.</summary>
     public async Task<IReadOnlyList<HistoryEntry>> GetHistoryAsync()
     {
         await ReloadAsync();
-        return _entries;
+        return _entries.ToList();
     }
 
     /// <summary>Adds a new entry for a new word set at the top. An entry with the same id is replaced.</summary>
