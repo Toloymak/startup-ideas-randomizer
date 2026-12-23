@@ -8,7 +8,7 @@ public static class ApplicationCompositionRoot
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddSingleton<IDictionaryService, StubDictionaryService>();
+        services.AddSingleton<IDictionaryService, WordDictionaryService>();
         services.AddScoped<IStartupIdeaGenerator, StubIdeaGenerator>();
         return services;
     }
