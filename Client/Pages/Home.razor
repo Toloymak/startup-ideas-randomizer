@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject IApiClient ApiClient
 @inject LocalHistoryService HistoryService
+@inject LocalConditionService ConditionService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 @inject IScrollManager ScrollManager
@@ -97,6 +98,17 @@
             @(IsWaiting ? "Generating…" : "Generate idea")
         </button>
     </div>
+
+    @* Optional extra condition, sent with every generate request and saved in this browser. *@
+    <div class="control-group condition-group">
+        <label class="control-label" for="condition-input">Extra condition</label>
+        <MudTextField T="string" Class="condition-field" InputId="condition-input"
+                      Value="_condition" ValueChanged="OnConditionChangedAsync"
+                      Placeholder="e.g. Only software products"
+                      Variant="Variant.Text" Underline="false" Clearable="true"
+                      MaxLength="IdeaCondition.MaxLength"
+                      HelperText="Optional. Saved in this browser." />
+    </div>
 </section>
 
 @* Latest idea *@
@@ -179,7 +191,13 @@
                     var name = lastIdea is null ? string.Empty : SplitIdea(lastIdea.Text).Headline;
                     <tr @key="entry.Id" class="history-row" aria-current="@(isCurrent ? "true" : null)"
                         @onclick="() => LoadEntry(entry)">
-                        <td class="history-name">@name</td>
+                        <td class="history-name">
+                            @name
+                            @if (!string.IsNullOrEmpty(entry.Condition))
+                            {
+                                <span class="history-condition">@entry.Condition</span>
+                            }
+                        </td>
                         <td class="history-words">@string.Join(" · ", entry.Words)</td>
                         <td class="history-action">
                             <button type="button" class="history-load"
@@ -206,6 +224,9 @@
     private List<string> _currentWords = [];
     private string? _customWords;
 
+    // Optional extra condition for idea generation. Loaded from localStorage after the first render.
+    private string? _condition;
+
     private bool _loadingWords;
     private int _pendingIdeaRequests;
 
@@ -231,10 +252,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // JS interop (localStorage) is not available during prerender, so load history here.
+        // JS interop (localStorage) is not available during prerender, so load history and condition here.
         if (firstRender)
         {
             await HistoryService.GetHistoryAsync();
+            var savedCondition = await ConditionService.LoadAsync();
+            // Keep what the user may have typed while the saved value was loading.
+            if (string.IsNullOrEmpty(_condition))
+                _condition = savedCondition;
             StateHasChanged();
         }
 
@@ -276,13 +301,14 @@
             return;
 
         var words = _currentWords.ToList();
+        var condition = IdeaCondition.Normalize(_condition);
         var entryId = _currentEntryId;
 
         _pendingIdeaRequests++;
         UpdateWaitTimer();
         try
         {
-            var response = await ApiClient.GenerateIdeaAsync(new GenerateIdeaRequest(words));
+            var response = await ApiClient.GenerateIdeaAsync(new GenerateIdeaRequest(words, condition));
             if (!string.IsNullOrWhiteSpace(response.Error) || string.IsNullOrWhiteSpace(response.Idea))
             {
                 Snackbar.Add(response.Error ?? "The server returned an empty idea.", Severity.Error);
@@ -293,10 +319,14 @@
             if (entryId is null && _currentWords.SequenceEqual(words))
                 entryId = _currentEntryId;
 
+            // An entry keeps one condition. An idea made with another condition starts a new entry.
+            if (entryId is not null && HistoryService.Entries.FirstOrDefault(e => e.Id == entryId)?.Condition != condition)
+                entryId = null;
+
             var idea = new IdeaRecord(response.Idea, DateTimeOffset.UtcNow);
             if (entryId is null || !await HistoryService.AppendIdeaAsync(entryId.Value, idea))
             {
-                var entry = new HistoryEntry { Words = words, Ideas = [idea] };
+                var entry = new HistoryEntry { Words = words, Condition = condition, Ideas = [idea] };
                 await HistoryService.SaveEntryAsync(entry);
                 entryId = entry.Id;
             }
@@ -320,6 +350,13 @@
             _pendingIdeaRequests--;
             UpdateWaitTimer();
         }
+    }
+
+    // MudTextField calls this on change (blur or Enter) and when the clear button is pressed.
+    private async Task OnConditionChangedAsync(string? value)
+    {
+        _condition = value;
+        await ConditionService.SaveAsync(value);
     }
 
     private void RemoveWord(string word)

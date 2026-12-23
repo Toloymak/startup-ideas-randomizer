@@ -103,6 +103,37 @@ public class LocalHistoryServiceTests
         reloaded.Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task Old_entries_without_condition_still_load()
+    {
+        _js.Storage[LocalHistoryService.StorageKey] =
+            """[{"id":"7f0c3a52-6a4f-4c43-9b8e-2f4f8d7f1a01","words":["rocket"],"ideas":[{"text":"Old idea","generatedAt":"2026-01-01T10:00:00+00:00"}],"createdAt":"2026-01-01T10:00:00+00:00"}]""";
+
+        var history = await _service.GetHistoryAsync();
+
+        var entry = history.Should().ContainSingle().Subject;
+        entry.Words.Should().Equal("rocket");
+        entry.Condition.Should().BeNull();
+        entry.Ideas.Should().ContainSingle().Which.Text.Should().Be("Old idea");
+    }
+
+    [Fact]
+    public async Task Condition_is_saved_and_loaded_with_the_entry()
+    {
+        var entry = new HistoryEntry
+        {
+            Words = ["rocket"],
+            Condition = "Only software products",
+            Ideas = [new IdeaRecord("Idea", DateTimeOffset.UtcNow)]
+        };
+
+        await _service.SaveEntryAsync(entry);
+
+        _js.Storage[LocalHistoryService.StorageKey].Should().Contain("\"condition\":\"Only software products\"");
+        var reloaded = await new LocalHistoryService(_js, NullLogger<LocalHistoryService>.Instance).GetHistoryAsync();
+        reloaded.Should().ContainSingle().Which.Condition.Should().Be("Only software products");
+    }
+
     private static HistoryEntry NewEntry(params string[] words) => new()
     {
         Words = words,
