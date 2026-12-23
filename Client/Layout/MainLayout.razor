@@ -29,6 +29,7 @@
     private static readonly string[] BodyFont = ["Atkinson Hyperlegible", "ui-sans-serif", "system-ui", "sans-serif"];
 
     // Colours match the CSS custom properties in wwwroot/app.css, so MudBlazor parts (snackbar, popovers) fit the page.
+    // Success and Error are dark enough for white snackbar text (AA).
     private static readonly MudTheme AppTheme = new()
     {
         PaletteLight = new PaletteLight
@@ -43,6 +44,10 @@
             AppbarText = "#1A1F36",
             TextPrimary = "#1A1F36",
             TextSecondary = "#55607A",
+            Success = "#1E7A46",
+            SuccessContrastText = "#FFFFFF",
+            Error = "#B3261E",
+            ErrorContrastText = "#FFFFFF",
             Dark = "#1A1F36",
         },
         PaletteDark = new PaletteDark
@@ -57,6 +62,10 @@
             AppbarText = "#E6E9F5",
             TextPrimary = "#E6E9F5",
             TextSecondary = "#A3ACC7",
+            Success = "#1E7A46",
+            SuccessContrastText = "#FFFFFF",
+            Error = "#B3261E",
+            ErrorContrastText = "#FFFFFF",
         },
         Typography = new Typography
         {
