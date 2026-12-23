@@ -3,9 +3,16 @@
 
 /* ---------- Theme ---------- */
 
+/* Smooth scroll (used when a new idea is scrolled into view), but not for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
 .app {
     --page: #E6ECF1;
-    --board: #E6ECF1;
+    --board: #D9E2EA;
     --surface: #F5F8FA;
     --tile: #FFFFFF;
     --tile-ink: #1A1F36;
@@ -16,6 +23,7 @@
     --sun: #FFC93C;
     --line: rgba(26, 31, 54, 0.14);
     --line-strong: #7A849C;
+    --ghost-line: #6E7891;
     /* Things that sit on a light tile (tiles, idea card) always use the light accent. */
     --tile-accent: #2742D6;
     --ring: var(--accent);
@@ -46,6 +54,7 @@
     --sun: #FFD166;
     --line: rgba(230, 233, 245, 0.16);
     --line-strong: #7D87A8;
+    --ghost-line: #7D87A8;
     --tile-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 6px 14px rgba(0, 0, 0, 0.35);
     --board-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(230, 233, 245, 0.06);
 }
@@ -236,7 +245,20 @@
     font-size: 1rem;
 }
 
-.text-input:focus-visible {
+.text-input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+/* In dark mode the input sits on the page colour, not on a bright tile. */
+.app.theme-dark .text-input {
+    border-color: #7D87A8;
+    background: #12172A;
+    color: #E6E9F5;
+}
+
+.text-input:focus-visible,
+.app.theme-dark .text-input:focus-visible {
     border-color: var(--accent);
 }
 
@@ -308,11 +330,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 220px;
-    padding: 2rem;
+    min-height: 150px;
+    padding: 1.25rem 2rem;
     border-radius: 28px;
     background: var(--board);
     box-shadow: var(--board-shadow);
+}
+
+.board.is-empty {
+    min-height: 220px;
+    padding: 2rem;
 }
 
 .board-tiles {
@@ -343,7 +370,7 @@
 .ghost-tile {
     width: 5.5rem;
     height: 2.6rem;
-    border: 2px dashed var(--line-strong);
+    border: 2px dashed var(--ghost-line);
     border-radius: 6px;
     rotate: var(--tilt, 0deg);
 }
@@ -584,6 +611,13 @@
     box-decoration-break: clone;
 }
 
+/* A long one-line idea (no short name line) gets a smaller headline. */
+.idea-headline--long {
+    font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
 .idea-body {
     max-width: 62ch;
     margin-top: 0.85rem;
@@ -748,9 +782,27 @@
     }
 
     .board {
+        min-height: 130px;
+        padding: 1rem 1.25rem;
+        border-radius: 22px;
+    }
+
+    .board.is-empty {
         min-height: 200px;
         padding: 1.25rem;
-        border-radius: 22px;
+    }
+
+    .own-words-row {
+        flex-wrap: nowrap;
+    }
+
+    .own-words-row .text-input {
+        flex: 1 1 0;
+    }
+
+    .own-words-row .btn {
+        flex: 0 0 auto;
+        padding-inline: 0.9rem;
     }
 
     .board-tiles {

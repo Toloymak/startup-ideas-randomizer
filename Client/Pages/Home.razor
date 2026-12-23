@@ -5,6 +5,7 @@
 @inject LocalHistoryService HistoryService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
+@inject IScrollManager ScrollManager
 
 <PageTitle>Startup Idea Randomizer</PageTitle>
 
@@ -14,7 +15,7 @@
     <div class="main-col">
 
         @* Board with the current words *@
-        <div id="current-words" class="board @(IsWaiting ? "is-combining" : null)" aria-label="Current words" role="group">
+        <div id="current-words" class="board @(_currentWords.Count == 0 ? "is-empty" : null) @(IsWaiting ? "is-combining" : null)" aria-label="Current words" role="group">
             @if (_currentWords.Count > 0)
             {
                 <ul class="board-tiles">
@@ -84,7 +85,7 @@
             <div class="own-words">
                 <label for="own-words-input" class="field-label">Your own words</label>
                 <div class="own-words-row">
-                    <input id="own-words-input" class="text-input" type="text"
+                    <input id="own-words-input" class="text-input" type="text" placeholder="coffee, robot, weekend"
                            aria-describedby="own-words-help"
                            @bind="_customWords" @bind:event="oninput"
                            @onkeydown="OnCustomWordsKeyDown" />
@@ -123,7 +124,7 @@
             {
                 var (headline, body) = SplitIdea(_latestIdea);
                 <article @key="_ideaRevealKey" id="latest-idea" class="idea-card @(_revealIdea ? "reveal" : null)">
-                    <h2 class="idea-headline"><span class="marker">@headline</span></h2>
+                    <h2 class="idea-headline @(headline.Length > LongHeadlineLength ? "idea-headline--long" : null)"><span class="marker">@headline</span></h2>
                     @foreach (var paragraph in body)
                     {
                         <p class="idea-body">@paragraph</p>
@@ -195,6 +196,7 @@
 @code {
     private const int MinWordCount = 3;
     private const int MaxWordCount = 10;
+    private const int LongHeadlineLength = 48;
     private static readonly string[] AllTypes = ["noun", "verb", "adjective"];
     private static readonly char[] WordSeparators = [' ', ',', ';', '\t', '\n', '\r'];
     private static readonly string[] WaitPhrases =
@@ -217,6 +219,9 @@
     private bool _revealIdea;
     private int _ideaRevealKey;
 
+    // Set when a new idea arrives; the card is scrolled into view after the render that shows it.
+    private bool _scrollToIdea;
+
     // Ticks once a second while idea requests run, to update the elapsed time and the phrase.
     private System.Threading.Timer? _waitTimer;
     private readonly Stopwatch _waitWatch = new();
@@ -232,6 +237,13 @@
         {
             await HistoryService.GetHistoryAsync();
             StateHasChanged();
+        }
+
+        if (_scrollToIdea)
+        {
+            _scrollToIdea = false;
+            // "Auto" follows the CSS scroll-behavior, which is smooth unless the user asks for reduced motion.
+            await ScrollManager.ScrollIntoViewAsync("#latest-idea", ScrollBehavior.Auto);
         }
     }
 
@@ -297,6 +309,7 @@
                 _currentEntryId = entryId;
                 _revealIdea = true;
                 _ideaRevealKey++;
+                _scrollToIdea = true;
             }
         }
         catch (Exception ex) when (ex is Refit.ApiException or HttpRequestException or TaskCanceledException)
@@ -424,7 +437,7 @@
         foreach (var c in word)
             hash = (hash ^ c) * 16777619u;
 
-        var tilt = (int)(hash % 13) * 0.5 - 3.0;
+        var tilt = (int)(hash % 17) * 0.5 - 4.0;
         return FormattableString.Invariant($"--tilt: {tilt:0.0}deg; --i: {index}");
     }
 
