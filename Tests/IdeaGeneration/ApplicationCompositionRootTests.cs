@@ -60,13 +60,13 @@ public class ApplicationCompositionRootTests
     }
 
     [Fact]
-    public void Unknown_provider_fails_start_validation_with_clear_message()
+    public async Task Unknown_provider_fails_start_validation_with_clear_message()
     {
         using var provider = Build(new() { ["IdeaGeneration:Provider"] = "OpenAi" });
 
-        var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var act = () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 
-        act.Should().Throw<OptionsValidationException>()
+        await act.Should().ThrowAsync<OptionsValidationException>()
             .WithMessage("*IdeaGeneration:Provider has unknown value 'OpenAi'*Stub, ClaudeCli, CodexCli*");
     }
 
@@ -81,17 +81,17 @@ public class ApplicationCompositionRootTests
     }
 
     [Fact]
-    public void Non_positive_timeout_fails_validation()
+    public async Task Non_positive_timeout_fails_validation()
     {
         using var provider = Build(new() { ["IdeaGeneration:TimeoutSeconds"] = "0" });
 
-        var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var act = () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 
-        act.Should().Throw<OptionsValidationException>().WithMessage("*TimeoutSeconds must be greater than 0*");
+        await act.Should().ThrowAsync<OptionsValidationException>().WithMessage("*TimeoutSeconds must be greater than 0*");
     }
 
     [Fact]
-    public void Empty_executable_for_selected_provider_fails_validation()
+    public async Task Empty_executable_for_selected_provider_fails_validation()
     {
         using var provider = Build(new()
         {
@@ -99,18 +99,18 @@ public class ApplicationCompositionRootTests
             ["IdeaGeneration:ClaudeCli:Executable"] = "",
         });
 
-        var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var act = () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 
-        act.Should().Throw<OptionsValidationException>().WithMessage("*ClaudeCli:Executable must not be empty*");
+        await act.Should().ThrowAsync<OptionsValidationException>().WithMessage("*ClaudeCli:Executable must not be empty*");
     }
 
     [Fact]
-    public void Valid_config_passes_start_validation()
+    public async Task Valid_config_passes_start_validation()
     {
         using var provider = Build(new() { ["IdeaGeneration:Provider"] = "ClaudeCli" });
 
-        var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var act = () => provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 
-        act.Should().NotThrow();
+        await act.Should().NotThrowAsync();
     }
 }
