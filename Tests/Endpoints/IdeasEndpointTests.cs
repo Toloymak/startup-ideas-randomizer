@@ -12,8 +12,70 @@ public class IdeasEndpointTests
 
     private sealed class ThrowingGenerator(Exception exception) : IStartupIdeaGenerator
     {
-        public Task<string> GenerateAsync(IReadOnlyList<string> words, CancellationToken ct = default) =>
+        public Task<string> GenerateAsync(IReadOnlyList<string> words, string? condition = null, CancellationToken ct = default) =>
             Task.FromException<string>(exception);
+    }
+
+    private sealed class RecordingGenerator : IStartupIdeaGenerator
+    {
+        public List<(IReadOnlyList<string> Words, string? Condition)> Calls { get; } = [];
+
+        public Task<string> GenerateAsync(IReadOnlyList<string> words, string? condition = null, CancellationToken ct = default)
+        {
+            Calls.Add((words, condition));
+            return Task.FromResult("Idea");
+        }
+    }
+
+    [Fact]
+    public async Task Passes_trimmed_condition_to_generator()
+    {
+        var generator = new RecordingGenerator();
+        var request = Request with { Condition = "  Only software products " };
+
+        var result = await IdeasEndpoint.GenerateIdea(request, generator, CancellationToken.None);
+
+        result.Result.Should().BeOfType<Ok<GenerateIdeaResponse>>().Which.Value!.Idea.Should().Be("Idea");
+        generator.Calls.Should().ContainSingle().Which.Condition.Should().Be("Only software products");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Passes_null_condition_when_none_is_given(string? condition)
+    {
+        var generator = new RecordingGenerator();
+
+        await IdeasEndpoint.GenerateIdea(Request with { Condition = condition }, generator, CancellationToken.None);
+
+        generator.Calls.Should().ContainSingle().Which.Condition.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Accepts_condition_of_max_length_after_trim()
+    {
+        var generator = new RecordingGenerator();
+        var request = Request with { Condition = "  " + new string('a', IdeaCondition.MaxLength) + "  " };
+
+        var result = await IdeasEndpoint.GenerateIdea(request, generator, CancellationToken.None);
+
+        result.Result.Should().BeOfType<Ok<GenerateIdeaResponse>>();
+        generator.Calls.Should().ContainSingle().Which.Condition.Should().HaveLength(IdeaCondition.MaxLength);
+    }
+
+    [Fact]
+    public async Task Too_long_condition_returns_bad_request_and_does_not_call_generator()
+    {
+        var generator = new RecordingGenerator();
+        var request = Request with { Condition = new string('a', IdeaCondition.MaxLength + 1) };
+
+        var result = await IdeasEndpoint.GenerateIdea(request, generator, CancellationToken.None);
+
+        var badRequest = result.Result.Should().BeOfType<BadRequest<GenerateIdeaResponse>>().Subject;
+        badRequest.Value!.Idea.Should().BeNull();
+        badRequest.Value.Error.Should().StartWith("The extra condition must be at most 300 characters");
+        generator.Calls.Should().BeEmpty();
     }
 
     [Fact]

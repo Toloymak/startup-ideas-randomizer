@@ -11,6 +11,8 @@ internal sealed class FakeJsRuntime : IJSRuntime
 
     public int SetItemCalls { get; private set; }
 
+    public int RemoveItemCalls { get; private set; }
+
     public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
     {
         if (Failure is not null)
@@ -24,6 +26,10 @@ internal sealed class FakeJsRuntime : IJSRuntime
             case "localStorage.setItem":
                 SetItemCalls++;
                 Storage[(string)args![0]!] = (string)args[1]!;
+                return ValueTask.FromResult(default(TValue)!);
+            case "localStorage.removeItem":
+                RemoveItemCalls++;
+                Storage.Remove((string)args![0]!);
                 return ValueTask.FromResult(default(TValue)!);
             default:
                 throw new NotSupportedException($"Unexpected JS call '{identifier}'.");

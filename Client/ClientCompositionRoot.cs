@@ -23,6 +23,7 @@ public static class ClientCompositionRoot
         Func<IServiceProvider, Uri> getApiBaseAddress)
     {
         services.AddScoped<LocalHistoryService>();
+        services.AddScoped<LocalConditionService>();
 
         services.AddRefitClient<IApiClient>()
             .ConfigureHttpClient((sp, client) =>

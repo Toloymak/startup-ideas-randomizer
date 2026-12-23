@@ -58,6 +58,22 @@ public class StartupRandomizerToolsProtocolTests
         tools.Should().HaveCount(2);
     }
 
+    [Fact]
+    public async Task Generate_startup_idea_takes_condition_and_returns_it_as_json()
+    {
+        var generator = new FakeIdeaGenerator("idea");
+        await using var session = await McpSession.StartAsync(generator);
+
+        var result = await session.Client.CallToolAsync(
+            "generate_startup_idea",
+            new Dictionary<string, object?> { ["words"] = new[] { "coffee" }, ["condition"] = "Only software products" });
+
+        result.IsError.Should().NotBe(true);
+        generator.Conditions.Should().ContainSingle().Which.Should().Be("Only software products");
+        var text = result.Content.OfType<TextContentBlock>().Single().Text;
+        JsonDocument.Parse(text).RootElement.GetProperty("condition").GetString().Should().Be("Only software products");
+    }
+
     private sealed class McpSession : IAsyncDisposable
     {
         private readonly ServiceProvider _services;

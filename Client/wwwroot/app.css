@@ -822,3 +822,61 @@ body {
   margin-top: 16px;
   text-decoration: none;
 }
+
+/* Extra condition: a MudTextField that looks like the design's .text-input. */
+.condition-field .mud-input.mud-input-text {
+  height: 46px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-control);
+  background-color: var(--bg-control);
+  border: 1px solid transparent;
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.condition-field .mud-input.mud-input-text:focus-within {
+  border-color: var(--border-toggle);
+  background-color: var(--bg-surface);
+}
+
+.condition-field .mud-input > input.mud-input-root {
+  padding: 0;
+}
+
+.condition-field .mud-input > input.mud-input-root::placeholder {
+  color: var(--ink-faint);
+  opacity: 1;
+}
+
+.condition-field .mud-icon-button {
+  color: var(--ink-muted);
+}
+
+.condition-field .mud-icon-button:hover {
+  color: var(--ink-primary);
+}
+
+.condition-field .mud-icon-button:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 1px;
+}
+
+.condition-field .mud-input-helper-text {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  letter-spacing: normal;
+  color: var(--ink-faint);
+}
+
+/* The condition of a history entry: a small muted line under the idea name. */
+.history-condition {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--ink-muted);
+}

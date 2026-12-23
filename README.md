@@ -10,6 +10,7 @@ Pick a few random English words and turn them into a startup idea. The idea is w
 
 - Random words: nouns, verbs and adjectives. You choose how many and which types.
 - You can also type your own words.
+- Optional **Extra condition** (for example "Only software products", up to 300 characters). Every new idea must follow it. It is saved in your browser (`localStorage`, key `sir-condition`).
 - Ideas come from your local `claude` or `codex` CLI. The app stores no API keys.
 - A `Stub` provider gives instant template ideas with no AI.
 - History is saved in your browser (`localStorage`, key `sir-history`). Press **Load** to bring an old idea back.
@@ -104,7 +105,7 @@ The server is also an MCP server, so a local agent can use it. The endpoint is `
 Tools:
 
 - `get_random_words` - returns random words. Parameters: `count` (1-20, default 5) and `types` (optional list of `noun`, `verb`, `adjective`; default: all types).
-- `generate_startup_idea` - makes a startup idea. Parameter: `words` (optional list). With no words, it picks 5 random words first. Returns the words it used and the idea.
+- `generate_startup_idea` - makes a startup idea. Parameters: `words` (optional list) and `condition` (optional extra condition the idea must follow, for example "Only software products", up to 300 characters). With no words, it picks 5 random words first. Returns the words and the condition it used and the idea.
 
 ### 1. Start the server
 
@@ -166,8 +167,10 @@ If `count` is 0 or less, the API returns `400` with a ProblemDetails body.
 ```bash
 curl -X POST http://localhost:5080/api/ideas/generate \
   -H "Content-Type: application/json" \
-  -d '{"words":["coffee","drone","taxes"]}'
+  -d '{"words":["coffee","drone","taxes"],"condition":"Only software products"}'
 ```
+
+`condition` is optional (up to 300 characters after trim). A longer one gives `400`.
 
 Success:
 

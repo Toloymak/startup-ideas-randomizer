@@ -8,7 +8,7 @@ public class IdeasEndpoint : IEndpointDefinition
 {
     public static void Define(IEndpointRouteBuilder builder) =>
         builder.MapPost("/api/ideas/generate", GenerateIdea)
-               .WithDescription("Generates a startup idea from the provided words");
+               .WithDescription("Generates a startup idea from the provided words and an optional extra condition");
 
     internal static async Task<Results<Ok<GenerateIdeaResponse>, BadRequest<GenerateIdeaResponse>>> GenerateIdea(
         GenerateIdeaRequest request,
@@ -18,9 +18,12 @@ public class IdeasEndpoint : IEndpointDefinition
         if (request.Words is not { Count: > 0 })
             return TypedResults.BadRequest(new GenerateIdeaResponse(null, "At least one word is required."));
 
+        if (!IdeaCondition.IsValid(request.Condition))
+            return TypedResults.BadRequest(new GenerateIdeaResponse(null, IdeaCondition.TooLongMessage(request.Condition)));
+
         try
         {
-            var idea = await generator.GenerateAsync(request.Words, ct);
+            var idea = await generator.GenerateAsync(request.Words, IdeaCondition.Normalize(request.Condition), ct);
             return TypedResults.Ok(new GenerateIdeaResponse(idea, null));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
