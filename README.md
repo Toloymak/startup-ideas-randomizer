@@ -46,7 +46,7 @@ codex exec "say hi"
 ## Quick start
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/Toloymak/startup-ideas-randomizer.git
 cd startup-ideas-randomizer
 dotnet run --project Server
 ```
@@ -95,7 +95,7 @@ IdeaGeneration__Provider=CodexCli dotnet run --project Server
 IdeaGeneration__TimeoutSeconds=180 dotnet run --project Server
 ```
 
-One idea usually takes 10-60 seconds. If the CLI fails (not logged in, not found, timeout), the API returns the error text in the `error` field.
+One idea usually takes 5-15 seconds, sometimes up to a minute. If the CLI fails (not logged in, not found, timeout), the API returns the error text in the `error` field.
 
 ## Use from a local agent (MCP)
 
