@@ -49,7 +49,7 @@ public sealed class WordDictionaryService : IDictionaryService
     /// <param name="types">
     /// Which word lists to use. Words come from the union of the chosen lists, and a word
     /// that is in two lists can come back only once. <see cref="WordTypes.None"/> means
-    /// <see cref="WordTypes.All"/>, the same as in <c>WordsEndpoint.ParseTypes</c>.
+    /// <see cref="WordTypes.All"/>, the same as in <c>WordTypesParser.Parse</c>.
     /// </param>
     /// <param name="ct">Checked once before the words are picked.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is 0 or less.</exception>
