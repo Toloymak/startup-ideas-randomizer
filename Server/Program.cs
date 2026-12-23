@@ -1,7 +1,9 @@
 using Application;
+using Client;
 using MudBlazor.Services;
 using Server.Components;
 using Server.Endpoints;
+using Server.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +13,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddApplication();
+builder.Services.AddClientServices(SelfBaseAddress.Resolve);
 
 var app = builder.Build();
 
