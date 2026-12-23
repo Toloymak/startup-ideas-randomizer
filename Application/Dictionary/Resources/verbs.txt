@@ -104,7 +104,6 @@ bless
 blink
 bloom
 blossom
-bob
 boil
 bolt
 boom
@@ -126,7 +125,6 @@ buck
 bug
 build
 bump
-bunker
 burn
 burst
 bury
@@ -581,7 +579,6 @@ mandate
 manifest
 manipulate
 manufacture
-mar
 march
 mark
 marry
@@ -644,7 +641,6 @@ pace
 pack
 pad
 paint
-panel
 parade
 pardon
 park
@@ -722,7 +718,6 @@ pursue
 push
 put
 puzzle
-pyramid
 qualify
 query
 quit
@@ -973,7 +968,6 @@ suspect
 suspend
 sustain
 swallow
-swan
 swap
 sway
 swear
@@ -991,7 +985,6 @@ tap
 taste
 teach
 tear
-telescope
 tell
 tend
 terminate

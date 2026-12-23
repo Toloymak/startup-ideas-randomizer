@@ -6,7 +6,7 @@ The three files in this folder are embedded into `Application.dll` and read by
 | File             | Words |
 |------------------|-------|
 | `nouns.txt`      | 4000  |
-| `verbs.txt`      | 1100  |
+| `verbs.txt`      | 1093  |
 | `adjectives.txt` | 1100  |
 
 Format: lowercase, letters `a-z` only, one word per line, sorted, no duplicates.
@@ -54,7 +54,8 @@ all of these were true:
 6. Senses that are only names of places or people are ignored. Words that are
    mostly a proper name (`henry`, `soviet`) or a first name (`anna`) are skipped.
 
-The script stopped when it had 4000 nouns, 1100 verbs and 1100 adjectives.
+The script stopped when it had 4000 nouns, 1100 verbs and 1100 adjectives
+before the hand review.
 Then all three lists were read by eye. About 250 more words were removed by hand:
 odd words, names, dark or sensitive topics (crime, disease, weapons, sex, extreme politics)
 and words that are not really that part of speech.
