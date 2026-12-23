@@ -1,7 +1,292 @@
 ﻿@page "/"
+@inject IApiClient ApiClient
+@inject LocalHistoryService HistoryService
+@inject ISnackbar Snackbar
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Startup Idea Randomizer</PageTitle>
 
-<h1>Hello, world!</h1>
+<MudStack Spacing="4">
 
-Welcome to your new app.
+    @* Word controls *@
+    <MudPaper Class="pa-4" Elevation="2">
+        <MudStack Spacing="3">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
+                <MudNumericField T="int" @bind-Value="_wordCount"
+                                 Label="Word count"
+                                 Min="MinWordCount" Max="MaxWordCount"
+                                 Variant="Variant.Outlined"
+                                 Style="max-width: 140px" />
+
+                <MudToggleGroup T="string" @bind-Values="_selectedTypes"
+                                SelectionMode="SelectionMode.MultiSelection"
+                                CheckMark="true"
+                                Color="Color.Primary">
+                    <MudToggleItem Value="@("noun")" Text="Noun" />
+                    <MudToggleItem Value="@("verb")" Text="Verb" />
+                    <MudToggleItem Value="@("adjective")" Text="Adjective" />
+                </MudToggleGroup>
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Shuffle"
+                           OnClick="GetWordsAsync"
+                           Disabled="_loadingWords">
+                    Get Words
+                </MudButton>
+                @if (_loadingWords)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                }
+            </MudStack>
+
+            <div id="current-words">
+                @if (_currentWords.Count > 0)
+                {
+                    <MudChipSet T="string" AllClosable="true" OnClose="RemoveWord">
+                        @foreach (var word in _currentWords)
+                        {
+                            <MudChip T="string" Value="word" Color="Color.Secondary">@word</MudChip>
+                        }
+                    </MudChipSet>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        No words yet. Press "Get Words" or type your own words below.
+                    </MudText>
+                }
+            </div>
+
+            <MudTextField T="string" @bind-Value="_customWords"
+                          Label="Your own words"
+                          HelperText="Separate words with spaces or commas, then press Enter. They replace the current words."
+                          Variant="Variant.Outlined"
+                          Immediate="true"
+                          OnKeyDown="OnCustomWordsKeyDown"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@Icons.Material.Filled.Check"
+                          AdornmentAriaLabel="Use these words"
+                          OnAdornmentClick="UseCustomWords" />
+        </MudStack>
+    </MudPaper>
+
+    @* Generate button *@
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Secondary"
+                   Size="Size.Large"
+                   StartIcon="@Icons.Material.Filled.AutoAwesome"
+                   OnClick="GenerateIdeaAsync"
+                   Disabled="_currentWords.Count == 0">
+            Generate Idea
+        </MudButton>
+        @if (_pendingIdeaRequests > 0)
+        {
+            <MudProgressCircular Color="Color.Secondary" Size="Size.Small" Indeterminate="true" />
+            <MudText Typo="Typo.body2">Thinking... this can take up to a minute.</MudText>
+        }
+    </MudStack>
+
+    @* Current result *@
+    @if (_latestIdea is not null)
+    {
+        <MudPaper id="latest-idea" Class="pa-4" Elevation="3">
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
+                <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Color="Color.Warning" />
+                <MudText Typo="Typo.h6">@_latestIdea</MudText>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @* History *@
+    <MudText Typo="Typo.h6">History</MudText>
+    @if (!HistoryService.IsEnabled)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true">
+            Browser storage is not available, so history is kept only until you close this page.
+        </MudAlert>
+    }
+    @if (HistoryService.Entries.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">No ideas yet.</MudText>
+    }
+    @foreach (var entry in HistoryService.Entries)
+    {
+        <MudPaper @key="entry.Id" Class="pa-3" Elevation="1"
+                  Style="@(entry.Id == _currentEntryId ? "border-left: 4px solid var(--mud-palette-secondary)" : null)">
+            <MudStack Spacing="2">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Wrap="Wrap.Wrap">
+                    @foreach (var word in entry.Words)
+                    {
+                        <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Outlined"
+                                 OnClick="() => LoadEntry(entry)">@word</MudChip>
+                    }
+                    <MudTooltip Text="Load these words">
+                        <MudIconButton Icon="@Icons.Material.Filled.Replay" Size="Size.Small"
+                                       aria-label="Load these words"
+                                       OnClick="() => LoadEntry(entry)" />
+                    </MudTooltip>
+                </MudStack>
+
+                @foreach (var idea in entry.Ideas.AsEnumerable().Reverse())
+                {
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Start">
+                        <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Size="Size.Small" Color="Color.Warning" Class="mt-1" />
+                        <MudText Typo="Typo.body2">@idea.Text</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+        </MudPaper>
+    }
+
+</MudStack>
+
+@code {
+    private const int MinWordCount = 3;
+    private const int MaxWordCount = 10;
+    private static readonly string[] AllTypes = ["noun", "verb", "adjective"];
+    private static readonly char[] WordSeparators = [' ', ',', ';', '\t', '\n', '\r'];
+
+    private int _wordCount = 5;
+    private IEnumerable<string>? _selectedTypes = AllTypes;
+    private List<string> _currentWords = [];
+    private string? _customWords;
+
+    private bool _loadingWords;
+    private int _pendingIdeaRequests;
+
+    private string? _latestIdea;
+
+    // Id of the history entry for the current word set. Null when the words changed and no idea exists yet.
+    private Guid? _currentEntryId;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // JS interop (localStorage) is not available during prerender, so load history here.
+        if (firstRender)
+        {
+            await HistoryService.GetHistoryAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task GetWordsAsync()
+    {
+        _loadingWords = true;
+        try
+        {
+            var count = Math.Clamp(_wordCount, MinWordCount, MaxWordCount);
+            var selected = _selectedTypes?.ToArray() ?? [];
+            var types = string.Join(",", selected.Length > 0 ? selected : AllTypes);
+
+            var response = await ApiClient.GetWordsAsync(count, types);
+            SetWords(response.Words);
+        }
+        catch (Exception ex) when (ex is Refit.ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add($"Could not get words: {await GetErrorMessageAsync(ex)}", Severity.Error);
+        }
+        finally
+        {
+            _loadingWords = false;
+        }
+    }
+
+    // The button stays enabled while a request runs (the spec wants it clickable again at once),
+    // so several requests can run at the same time. Each one keeps its own word set and entry.
+    private async Task GenerateIdeaAsync()
+    {
+        if (_currentWords.Count == 0)
+            return;
+
+        var words = _currentWords.ToList();
+        var entryId = _currentEntryId;
+
+        _pendingIdeaRequests++;
+        try
+        {
+            var response = await ApiClient.GenerateIdeaAsync(new GenerateIdeaRequest(words));
+            if (!string.IsNullOrWhiteSpace(response.Error) || string.IsNullOrWhiteSpace(response.Idea))
+            {
+                Snackbar.Add(response.Error ?? "The server returned an empty idea.", Severity.Error);
+                return;
+            }
+
+            // Another click with the same words may have created the entry while we waited.
+            if (entryId is null && _currentWords.SequenceEqual(words))
+                entryId = _currentEntryId;
+
+            var idea = new IdeaRecord(response.Idea, DateTimeOffset.UtcNow);
+            if (entryId is null || !await HistoryService.AppendIdeaAsync(entryId.Value, idea))
+            {
+                var entry = new HistoryEntry { Words = words, Ideas = [idea] };
+                await HistoryService.SaveEntryAsync(entry);
+                entryId = entry.Id;
+            }
+
+            // Show the result only if the user still looks at the same words.
+            if (_currentWords.SequenceEqual(words))
+            {
+                _latestIdea = idea.Text;
+                _currentEntryId = entryId;
+            }
+        }
+        catch (Exception ex) when (ex is Refit.ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add($"Could not generate an idea: {await GetErrorMessageAsync(ex)}", Severity.Error);
+        }
+        finally
+        {
+            _pendingIdeaRequests--;
+        }
+    }
+
+    private void RemoveWord(MudChip<string> chip)
+    {
+        if (chip.Value is null)
+            return;
+
+        SetWords(_currentWords.Where(w => w != chip.Value).ToList());
+    }
+
+    private void OnCustomWordsKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            UseCustomWords();
+    }
+
+    private void UseCustomWords()
+    {
+        var words = (_customWords ?? string.Empty)
+            .Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (words.Count == 0)
+            return;
+
+        SetWords(words);
+        _customWords = string.Empty;
+    }
+
+    private void LoadEntry(HistoryEntry entry)
+    {
+        _currentWords = entry.Words.ToList();
+        _currentEntryId = entry.Id;
+        _latestIdea = entry.Ideas.LastOrDefault()?.Text;
+    }
+
+    // A new word set starts a new history entry on the next "Generate Idea".
+    private void SetWords(IReadOnlyList<string> words)
+    {
+        _currentWords = words.ToList();
+        _currentEntryId = null;
+        _latestIdea = null;
+    }
+
+    private static async Task<string> GetErrorMessageAsync(Exception ex) => ex switch
+    {
+        Refit.ApiException apiException => await ApiErrors.GetMessageAsync(apiException),
+        TaskCanceledException => "the server did not answer in time.",
+        _ => ex.Message
+    };
+}
