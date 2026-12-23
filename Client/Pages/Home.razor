@@ -1,145 +1,199 @@
 ﻿@page "/"
+@using System.Diagnostics
+@implements IDisposable
 @inject IApiClient ApiClient
 @inject LocalHistoryService HistoryService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject IScrollManager ScrollManager
 
 <PageTitle>Startup Idea Randomizer</PageTitle>
 
-<MudStack Spacing="4">
+<h1 class="sr-only">Startup Idea Randomizer</h1>
 
-    @* Word controls *@
-    <MudPaper Class="pa-4" Elevation="2">
-        <MudStack Spacing="3">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-                <MudNumericField T="int" @bind-Value="_wordCount"
-                                 Label="Word count"
-                                 Min="MinWordCount" Max="MaxWordCount"
-                                 Variant="Variant.Outlined"
-                                 Style="max-width: 140px" />
-
-                <MudToggleGroup T="string" @bind-Values="_selectedTypes"
-                                SelectionMode="SelectionMode.MultiSelection"
-                                CheckMark="true"
-                                Color="Color.Primary">
-                    <MudToggleItem Value="@("noun")" Text="Noun" />
-                    <MudToggleItem Value="@("verb")" Text="Verb" />
-                    <MudToggleItem Value="@("adjective")" Text="Adjective" />
-                </MudToggleGroup>
-
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Shuffle"
-                           OnClick="GetWordsAsync"
-                           Disabled="_loadingWords">
-                    Get Words
-                </MudButton>
-                @if (_loadingWords)
-                {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                }
-            </MudStack>
-
-            <div id="current-words">
-                @if (_currentWords.Count > 0)
-                {
-                    <MudChipSet T="string" AllClosable="true" OnClose="RemoveWord">
-                        @foreach (var word in _currentWords)
-                        {
-                            <MudChip T="string" Value="word" Color="Color.Secondary">@word</MudChip>
-                        }
-                    </MudChipSet>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        No words yet. Press "Get Words" or type your own words below.
-                    </MudText>
-                }
+@* Word controls and chips *@
+<section class="controls-block" aria-label="Word controls">
+    <div class="controls-row">
+        <div class="control-group">
+            <span class="control-label" id="word-count-label">Word count</span>
+            <div class="stepper" role="group" aria-labelledby="word-count-label">
+                <span class="stepper-value" aria-live="polite">@_wordCount</span>
+                <div class="stepper-btns">
+                    <button type="button" class="stepper-btn" aria-label="Increase word count"
+                            disabled="@(_wordCount >= MaxWordCount)"
+                            @onclick="IncreaseWordCount">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15" /></svg>
+                    </button>
+                    <button type="button" class="stepper-btn" aria-label="Decrease word count"
+                            disabled="@(_wordCount <= MinWordCount)"
+                            @onclick="DecreaseWordCount">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+                    </button>
+                </div>
             </div>
+        </div>
 
-            <MudTextField T="string" @bind-Value="_customWords"
-                          Label="Your own words"
-                          HelperText="Separate words with spaces or commas, then press Enter. They replace the current words."
-                          Variant="Variant.Outlined"
-                          Immediate="true"
-                          OnKeyDown="OnCustomWordsKeyDown"
-                          Adornment="Adornment.End"
-                          AdornmentIcon="@Icons.Material.Filled.Check"
-                          AdornmentAriaLabel="Use these words"
-                          OnAdornmentClick="UseCustomWords" />
-        </MudStack>
-    </MudPaper>
+        <div class="toggles-group">
+            @foreach (var type in AllTypes)
+            {
+                var labelId = $"type-{type}-label";
+                <div class="control-group">
+                    <span class="control-label" id="@labelId">@TypeLabel(type)</span>
+                    <div class="toggle-wrap">
+                        <button type="button" class="toggle-btn" role="switch"
+                                aria-checked="@(IsTypeSelected(type) ? "true" : "false")"
+                                aria-labelledby="@labelId"
+                                @onclick="() => ToggleType(type)">
+                            <span class="toggle-knob"></span>
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
 
-    @* Generate button *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-        <MudButton Variant="Variant.Filled"
-                   Color="Color.Secondary"
-                   Size="Size.Large"
-                   StartIcon="@Icons.Material.Filled.AutoAwesome"
-                   OnClick="GenerateIdeaAsync"
-                   Disabled="_currentWords.Count == 0">
-            Generate Idea
-        </MudButton>
-        @if (_pendingIdeaRequests > 0)
+        <button type="button" class="btn-secondary" aria-busy="@(_loadingWords ? "true" : "false")"
+                disabled="@_loadingWords" @onclick="GetWordsAsync">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+            Get words
+        </button>
+    </div>
+
+    <div id="current-words" class="chips-area @(IsWaiting ? "shuffling" : null)" aria-label="Current words" aria-live="polite">
+        @if (_currentWords.Count == 0)
         {
-            <MudProgressCircular Color="Color.Secondary" Size="Size.Small" Indeterminate="true" />
-            <MudText Typo="Typo.body2">Thinking... this can take up to a minute.</MudText>
+            <span class="chips-empty">No words selected. Click "Get words" or type your own.</span>
         }
-    </MudStack>
+        else
+        {
+            @foreach (var word in _currentWords)
+            {
+                <span class="word-chip">
+                    @word
+                    <button type="button" class="chip-remove" aria-label="@($"Remove {word}")"
+                            @onclick="() => RemoveWord(word)">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                    </button>
+                </span>
+            }
+        }
+    </div>
 
-    @* Current result *@
-    @if (_latestIdea is not null)
-    {
-        <MudPaper id="latest-idea" Class="pa-4" Elevation="3">
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
-                <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Color="Color.Warning" />
-                <MudText Typo="Typo.h6">@_latestIdea</MudText>
-            </MudStack>
-        </MudPaper>
-    }
+    <div class="action-bar">
+        <div class="own-words-form">
+            <input type="text" class="text-input" id="own-words-input"
+                   placeholder="Your own words (e.g. solar, ledger, swift)"
+                   aria-label="Your own words"
+                   @bind="_customWords" @bind:event="oninput"
+                   @onkeydown="OnCustomWordsKeyDown" />
+            <button type="button" class="btn-secondary" @onclick="UseCustomWords">Replace</button>
+        </div>
 
-    @* History *@
-    <MudText Typo="Typo.h6">History</MudText>
+        @* Stays clickable while a request runs, so several requests can run at once. *@
+        <button type="button" class="btn-primary"
+                disabled="@(_currentWords.Count == 0)" @onclick="GenerateIdeaAsync">
+            @(IsWaiting ? "Generating…" : "Generate idea")
+        </button>
+    </div>
+</section>
+
+@* Latest idea *@
+<section id="latest-idea" class="idea-card @(IsWaiting ? "is-loading" : null)" aria-label="Latest startup idea" aria-live="polite">
+    <div @key="_ideaRevealKey" class="idea-content @(_revealIdea ? "reveal" : null)">
+        <div class="idea-card-header">
+            <span class="idea-label">Latest idea</span>
+            @if (_latestIdea is not null)
+            {
+                <button type="button" class="btn-copy" @onclick="CopyIdeaAsync">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    <span>Copy idea</span>
+                </button>
+            }
+        </div>
+        @if (_latestIdea is not null)
+        {
+            var (headline, body) = SplitIdea(_latestIdea);
+            <h2 class="idea-title">@headline</h2>
+            @if (body.Length > 0)
+            {
+                <div class="idea-box">
+                    @foreach (var paragraph in body)
+                    {
+                        <p class="idea-text">@paragraph</p>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <p class="idea-empty">No idea yet. Pick some words and press "Generate idea".</p>
+        }
+    </div>
+
+    <div class="waiting-state">
+        <div class="waiting-top">
+            <span class="waiting-status">
+                <span class="dot-pulse" aria-hidden="true"></span>
+                Drafting startup idea…
+            </span>
+            <span class="waiting-timer" aria-hidden="true">@WaitTime</span>
+        </div>
+        <div class="waiting-bar-track" aria-hidden="true">
+            <div class="waiting-bar-fill"></div>
+        </div>
+        <p class="waiting-note">Ideas take 5–60 seconds to arrive. Hang tight.</p>
+    </div>
+</section>
+
+@* History *@
+<section class="history-panel" aria-labelledby="history-heading">
+    <h2 id="history-heading" class="history-heading">History</h2>
     @if (!HistoryService.IsEnabled)
     {
-        <MudAlert Severity="Severity.Warning" Dense="true">
-            Browser storage is not available, so history is kept only until you close this page.
-        </MudAlert>
+        <p class="history-note">Browser storage is not available, so history is kept only until you close this page.</p>
     }
     @if (HistoryService.Entries.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">No ideas yet.</MudText>
+        <p class="history-empty">Ideas you generate show up here.</p>
     }
-    @foreach (var entry in HistoryService.Entries)
+    else
     {
-        <MudPaper @key="entry.Id" Class="pa-3" Elevation="1"
-                  Style="@(entry.Id == _currentEntryId ? "border-left: 4px solid var(--mud-palette-secondary)" : null)">
-            <MudStack Spacing="2">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Wrap="Wrap.Wrap">
-                    @foreach (var word in entry.Words)
-                    {
-                        <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Outlined"
-                                 OnClick="() => LoadEntry(entry)">@word</MudChip>
-                    }
-                    <MudTooltip Text="Load these words">
-                        <MudIconButton Icon="@Icons.Material.Filled.Replay" Size="Size.Small"
-                                       aria-label="Load these words"
-                                       OnClick="() => LoadEntry(entry)" />
-                    </MudTooltip>
-                </MudStack>
-
-                @foreach (var idea in entry.Ideas.AsEnumerable().Reverse())
+        <table class="history-table">
+            <thead>
+                <tr>
+                    <th scope="col">Idea</th>
+                    <th scope="col">Words</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in HistoryService.Entries)
                 {
-                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Start">
-                        <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Size="Size.Small" Color="Color.Warning" Class="mt-1" />
-                        <MudText Typo="Typo.body2">@idea.Text</MudText>
-                    </MudStack>
+                    var isCurrent = entry.Id == _currentEntryId;
+                    var lastIdea = entry.Ideas.LastOrDefault();
+                    var name = lastIdea is null ? string.Empty : SplitIdea(lastIdea.Text).Headline;
+                    <tr @key="entry.Id" class="history-row" aria-current="@(isCurrent ? "true" : null)"
+                        @onclick="() => LoadEntry(entry)">
+                        <td class="history-name">@name</td>
+                        <td class="history-words">@string.Join(" · ", entry.Words)</td>
+                        <td class="history-action">
+                            <button type="button" class="history-load"
+                                    aria-label="@(name.Length > 0 ? $"Load words from {name}" : "Load words")"
+                                    @onclick="() => LoadEntry(entry)" @onclick:stopPropagation="true">
+                                <span>Load</span>
+                            </button>
+                        </td>
+                    </tr>
                 }
-            </MudStack>
-        </MudPaper>
+            </tbody>
+        </table>
     }
-
-</MudStack>
+</section>
 
 @code {
     private const int MinWordCount = 3;
@@ -160,6 +214,21 @@
     // Id of the history entry for the current word set. Null when the words changed and no idea exists yet.
     private Guid? _currentEntryId;
 
+    // The idea card plays its reveal only when a new idea arrives, not when an entry is loaded from history.
+    private bool _revealIdea;
+    private int _ideaRevealKey;
+
+    // Set when a new idea arrives; the card is scrolled into view after the render that shows it.
+    private bool _scrollToIdea;
+
+    // Ticks once a second while idea requests run, to update the elapsed time.
+    private System.Threading.Timer? _waitTimer;
+    private readonly Stopwatch _waitWatch = new();
+
+    private bool IsWaiting => _pendingIdeaRequests > 0;
+    private int WaitSeconds => (int)_waitWatch.Elapsed.TotalSeconds;
+    private string WaitTime => $"{WaitSeconds / 60}:{WaitSeconds % 60:00}";
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // JS interop (localStorage) is not available during prerender, so load history here.
@@ -167,6 +236,13 @@
         {
             await HistoryService.GetHistoryAsync();
             StateHasChanged();
+        }
+
+        if (_scrollToIdea)
+        {
+            _scrollToIdea = false;
+            // "Auto" follows the CSS scroll-behavior, which is smooth unless the user asks for reduced motion.
+            await ScrollManager.ScrollIntoViewAsync("#latest-idea", ScrollBehavior.Auto);
         }
     }
 
@@ -203,6 +279,7 @@
         var entryId = _currentEntryId;
 
         _pendingIdeaRequests++;
+        UpdateWaitTimer();
         try
         {
             var response = await ApiClient.GenerateIdeaAsync(new GenerateIdeaRequest(words));
@@ -229,6 +306,9 @@
             {
                 _latestIdea = idea.Text;
                 _currentEntryId = entryId;
+                _revealIdea = true;
+                _ideaRevealKey++;
+                _scrollToIdea = true;
             }
         }
         catch (Exception ex) when (ex is Refit.ApiException or HttpRequestException or TaskCanceledException)
@@ -238,15 +318,13 @@
         finally
         {
             _pendingIdeaRequests--;
+            UpdateWaitTimer();
         }
     }
 
-    private void RemoveWord(MudChip<string> chip)
+    private void RemoveWord(string word)
     {
-        if (chip.Value is null)
-            return;
-
-        SetWords(_currentWords.Where(w => w != chip.Value).ToList());
+        SetWords(_currentWords.Where(w => w != word).ToList());
     }
 
     private void OnCustomWordsKeyDown(KeyboardEventArgs e)
@@ -273,6 +351,7 @@
         _currentWords = entry.Words.ToList();
         _currentEntryId = entry.Id;
         _latestIdea = entry.Ideas.LastOrDefault()?.Text;
+        _revealIdea = false;
     }
 
     // A new word set starts a new history entry on the next "Generate Idea".
@@ -281,6 +360,73 @@
         _currentWords = words.ToList();
         _currentEntryId = null;
         _latestIdea = null;
+    }
+
+    private void DecreaseWordCount() => _wordCount = Math.Clamp(_wordCount - 1, MinWordCount, MaxWordCount);
+
+    private void IncreaseWordCount() => _wordCount = Math.Clamp(_wordCount + 1, MinWordCount, MaxWordCount);
+
+    private bool IsTypeSelected(string type) => _selectedTypes?.Contains(type) == true;
+
+    // Keeps the same meaning as the old toggle group: a list of the selected types.
+    // When all are off, GetWordsAsync falls back to all types.
+    private void ToggleType(string type)
+    {
+        var selected = _selectedTypes?.ToHashSet() ?? [];
+        if (!selected.Remove(type))
+            selected.Add(type);
+
+        _selectedTypes = AllTypes.Where(selected.Contains).ToArray();
+    }
+
+    private static string TypeLabel(string type) => type switch
+    {
+        "noun" => "Noun",
+        "verb" => "Verb",
+        "adjective" => "Adjective",
+        _ => type
+    };
+
+    private async Task CopyIdeaAsync()
+    {
+        if (_latestIdea is null)
+            return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _latestIdea);
+            Snackbar.Add("Idea copied", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Could not copy the idea.", Severity.Error);
+        }
+    }
+
+    // Starts the timer on the first running request and stops it when none are left.
+    private void UpdateWaitTimer()
+    {
+        if (_pendingIdeaRequests > 0 && _waitTimer is null)
+        {
+            _waitWatch.Restart();
+            _waitTimer = new System.Threading.Timer(
+                state => _ = InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        }
+        else if (_pendingIdeaRequests == 0 && _waitTimer is not null)
+        {
+            _waitTimer.Dispose();
+            _waitTimer = null;
+            _waitWatch.Reset();
+        }
+    }
+
+    public void Dispose() => _waitTimer?.Dispose();
+
+    // The first non-empty line is the headline, the other lines are body paragraphs.
+    private static (string Headline, string[] Body) SplitIdea(string text)
+    {
+        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return lines.Length == 0 ? (text.Trim(), []) : (lines[0], lines[1..]);
     }
 
     private static async Task<string> GetErrorMessageAsync(Exception ex) => ex switch

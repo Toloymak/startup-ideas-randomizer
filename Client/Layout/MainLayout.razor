@@ -1,18 +1,106 @@
 @inherits LayoutComponentBase
+@inject ISnackbar Snackbar
 
-<MudThemeProvider />
+<MudThemeProvider @ref="_themeProvider" Theme="AppTheme" @bind-IsDarkMode="_isDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout>
-    <MudAppBar Color="Color.Primary" Fixed="true" Elevation="1">
-        <MudIcon Icon="@Icons.Material.Filled.Casino" Class="mr-3" />
-        <MudText Typo="Typo.h6">Startup Idea Randomizer</MudText>
-    </MudAppBar>
-    <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.Medium" Class="pt-6 pb-10">
-            @Body
-        </MudContainer>
-    </MudMainContent>
-</MudLayout>
+@* The page colours switch on data-theme="dark" (see wwwroot/app.css). *@
+<div class="app-shell" data-theme="@(_isDarkMode ? "dark" : null)">
+    <header class="header">
+        <a href="" class="wordmark" aria-label="Startup Idea Randomizer">Startup Idea Randomizer</a>
+        <button type="button" class="theme-btn"
+                aria-label="@($"{ThemeLabel} theme. Toggle light or dark theme")"
+                @onclick="ToggleTheme">
+            <span class="theme-disc" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="5" fill="#c6d6b5" />
+                    <line x1="12" y1="2" x2="12" y2="5" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="12" y1="19" x2="12" y2="22" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="2" y1="12" x2="5" y2="12" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="19" y1="12" x2="22" y2="12" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="4.9" y1="4.9" x2="7.1" y2="7.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="16.9" y1="16.9" x2="19.1" y2="19.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="19.1" y1="4.9" x2="16.9" y2="7.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                    <line x1="7.1" y1="16.9" x2="4.9" y2="19.1" stroke="#c6d6b5" stroke-width="2" stroke-linecap="round" />
+                </svg>
+            </span>
+            <span>@ThemeLabel</span>
+        </button>
+    </header>
+    <main class="workspace">
+        @Body
+    </main>
+</div>
+
+@code {
+    private static readonly string[] SansFont = ["Arimo", "-apple-system", "BlinkMacSystemFont", "sans-serif"];
+
+    // Colours match the custom properties in wwwroot/app.css, so MudBlazor parts (snackbar, popovers) fit the page.
+    // Success and Error are dark enough for white snackbar text (AA).
+    private static readonly MudTheme AppTheme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#151514",
+            PrimaryContrastText = "#FFFFFF",
+            Background = "#FAF9F7",
+            Surface = "#FFFFFF",
+            TextPrimary = "#171716",
+            TextSecondary = "#717171",
+            Success = "#1E7A46",
+            SuccessContrastText = "#FFFFFF",
+            Error = "#B3261E",
+            ErrorContrastText = "#FFFFFF",
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#FAF9F7",
+            PrimaryContrastText = "#171716",
+            Background = "#171716",
+            Surface = "#20201E",
+            TextPrimary = "#FAF9F7",
+            TextSecondary = "#A3A29E",
+            Success = "#1E7A46",
+            SuccessContrastText = "#FFFFFF",
+            Error = "#B3261E",
+            ErrorContrastText = "#FFFFFF",
+        },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography { FontFamily = SansFont },
+            Button = new ButtonTypography { FontFamily = SansFont, TextTransform = "none" },
+        },
+    };
+
+    private MudThemeProvider? _themeProvider;
+    private bool _isDarkMode;
+
+    protected override void OnInitialized()
+    {
+        Snackbar.Configuration.PositionClass = Defaults.Classes.Position.BottomCenter;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The system theme is read with JS, which is not available during prerender.
+        if (firstRender && _themeProvider is not null)
+        {
+            _isDarkMode = await _themeProvider.GetSystemDarkModeAsync();
+            await _themeProvider.WatchSystemDarkModeAsync(OnSystemDarkModeChanged);
+            StateHasChanged();
+        }
+    }
+
+    private Task OnSystemDarkModeChanged(bool isDark)
+    {
+        _isDarkMode = isDark;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private string ThemeLabel => _isDarkMode ? "Dark" : "Light";
+
+    private void ToggleTheme() => _isDarkMode = !_isDarkMode;
+}
