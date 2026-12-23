@@ -1,7 +1,9 @@
 using Application;
+using ModelContextProtocol.AspNetCore;
 using MudBlazor.Services;
 using Server.Components;
 using Server.Endpoints;
+using Server.Mcp;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +13,11 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddApplication();
+
+// MCP server for local agents (Claude Code, Codex). Stateless Streamable HTTP at /mcp.
+builder.Services.AddMcpServer()
+    .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
+    .WithTools<StartupRandomizerTools>();
 
 var app = builder.Build();
 
@@ -28,6 +35,7 @@ app.UseStaticFiles();
 app.UseAntiforgery();
 
 app.RegisterAllEndpoints();
+app.MapMcp("/mcp");
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
